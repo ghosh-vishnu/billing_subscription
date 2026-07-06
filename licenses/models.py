@@ -12,6 +12,7 @@ from django.db import models
 from django.utils import timezone
 from django.core.validators import URLValidator, validate_email
 from django.contrib.auth import get_user_model
+from django.core.serializers.json import DjangoJSONEncoder
 
 
 class Plan(models.Model):
@@ -27,6 +28,14 @@ class Plan(models.Model):
     limits = models.JSONField(default=dict, blank=True, help_text="Plan ke usage limits")
     module_access = models.JSONField(default=dict, blank=True, help_text="Plan ke module access settings")
     is_active = models.BooleanField(default=True, db_index=True, help_text="Plan active hai ya nahi")
+    owner_company=models.ForeignKey(
+        'Client',
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name='custom_plans',
+        help_text="Agar ye ek company-specific custom plan hai, to us company ka reference. Shared plans (basic/pro/elite) ke liye null rahega."
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -67,7 +76,7 @@ class SubscriptionAuditLog(models.Model):
     action = models.CharField(max_length=50, choices=ACTION_CHOICES)
     target_type = models.CharField(max_length=50)
     target_id = models.CharField(max_length=100, blank=True)
-    details = models.JSONField(default=dict, blank=True)
+    details = models.JSONField(default=dict, blank=True, encoder=DjangoJSONEncoder)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

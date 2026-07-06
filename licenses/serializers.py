@@ -10,6 +10,7 @@ from .models import Client, License, VerificationLog, Plan, SubscriptionAuditLog
 
 class PlanSerializer(serializers.ModelSerializer):
     """Plan model serializer"""
+    owner_company_name = serializers.CharField(source='owner_company.name', read_only=True, default=None)
 
     class Meta:
         model = Plan
@@ -23,11 +24,12 @@ class PlanSerializer(serializers.ModelSerializer):
             'limits',
             'module_access',
             'is_active',
+            'owner_company',
+            'owner_company_name',
             'created_at',
             'updated_at',
         ]
-        read_only_fields = ['id', 'created_at', 'updated_at']
-
+        read_only_fields = ['id', 'created_at', 'updated_at', 'owner_company_name']
 
 class ClientSerializer(serializers.ModelSerializer):
     """Client model ke liye serializer"""
@@ -68,6 +70,11 @@ class CompanyCreateSerializer(serializers.Serializer):
 
 class LicenseCreateSerializer(serializers.Serializer):
     company = serializers.CharField(required=True)
+    plan = serializers.SlugRelatedField(
+        slug_field='slug',
+        queryset=Plan.objects.filter(is_active=True),
+        required=True,
+    )
     product_name = serializers.CharField(required=False, allow_blank=True)
     purchase_date = serializers.DateField(required=False)
     expiration_date = serializers.DateField(required=True)
@@ -94,6 +101,10 @@ class LicenseSerializer(serializers.ModelSerializer):
     client_name = serializers.CharField(source='client.name', read_only=True)
     plan_name = serializers.CharField(source='plan.name', read_only=True)
     plan_slug = serializers.CharField(source='plan.slug', read_only=True)
+    plan_details = PlanSerializer(source='plan', read_only=True)
+    effective_feature_flags = serializers.SerializerMethodField()
+    effective_limits = serializers.SerializerMethodField()
+    effective_module_access = serializers.SerializerMethodField()
     days_remaining = serializers.SerializerMethodField()
     is_expired = serializers.SerializerMethodField()
 
@@ -107,9 +118,13 @@ class LicenseSerializer(serializers.ModelSerializer):
             'plan',
             'plan_name',
             'plan_slug',
+            'plan_details',
             'feature_flags',
             'limits',
             'module_access',
+            'effective_feature_flags',
+            'effective_limits',
+            'effective_module_access',
             'is_active',
             'is_suspended',
             'suspension_reason',
@@ -123,13 +138,19 @@ class LicenseSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'license_key', 'created_at']
 
     def get_days_remaining(self, obj):
-        """Days remaining calculate karo"""
         return obj.days_remaining
 
     def get_is_expired(self, obj):
-        """Check karo license expired hai ya nahi"""
         return obj.is_expired
 
+    def get_effective_feature_flags(self, obj):
+        return obj.feature_flags or obj.plan.feature_flags
+
+    def get_effective_limits(self, obj):
+        return obj.limits or obj.plan.limits
+
+    def get_effective_module_access(self, obj):
+        return obj.module_access or obj.plan.module_access
 
 class LicenseVerificationSerializer(serializers.Serializer):
     """

@@ -34,7 +34,7 @@ from .security import verify_signature, extract_client_ip
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenRefreshView
 from django.contrib.auth import get_user_model
-
+from django.utils.decorators import method_decorator
 User = get_user_model()
 
 logger = logging.getLogger(__name__)
@@ -122,10 +122,10 @@ def _verify_enterprise_jwt(token, domain=None):
     return response_data, status.HTTP_200_OK
 
 
+@method_decorator(ratelimit(key='ip', rate='30/m', method='POST', block=True), name='post')
 class VerifyLicenseView(APIView):
     permission_classes = [AllowAny]
-
-    @ratelimit(key='ip', rate='30/m', method='POST', block=True)
+    # def post(self, request, *args, **kwargs):
     def post(self, request, *args, **kwargs):
         """
         License verification endpoint handler.
@@ -557,16 +557,20 @@ def plan_list_create(request):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     plan = serializer.save()
+
+    audit_details = dict(serializer.validated_data)
+    if audit_details.get('owner_company'):
+        audit_details['owner_company'] = str(audit_details['owner_company'].id)
+
     SubscriptionAuditLog.objects.create(
         admin_user=request.user,
         action='create_plan',
         target_type='Plan',
         target_id=str(plan.id),
-        details=serializer.validated_data,
+        details=audit_details,
     )
 
     return Response(serializer.data, status=status.HTTP_201_CREATED)
-
 
 @api_view(['GET', 'PUT', 'PATCH'])
 @permission_classes([IsAdminUser])
@@ -585,12 +589,17 @@ def plan_detail(request, slug):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     plan = serializer.save()
+
+    audit_details = dict(serializer.validated_data)
+    if audit_details.get('owner_company'):
+        audit_details['owner_company'] = str(audit_details['owner_company'].id)
+
     SubscriptionAuditLog.objects.create(
         admin_user=request.user,
         action='change_plan',
         target_type='Plan',
         target_id=str(plan.id),
-        details=serializer.validated_data,
+        details=audit_details,
     )
     return Response(serializer.data, status=status.HTTP_200_OK)
 
@@ -732,13 +741,10 @@ def licenses_list_create(request):
             return Response({'detail': 'Company not found'}, status=status.HTTP_404_NOT_FOUND)
 
     expiry_date = timezone.make_aware(_dt.combine(data['expiration_date'], _dt.min.time()))
-
+    
     limits = data.get('role_limits', {})
     module_access = data.get('module_access', {})
-
-    plan = Plan.objects.filter(is_active=True).first()
-    if plan is None:
-        return Response({'detail': 'No active plan available to assign'}, status=status.HTTP_400_BAD_REQUEST)
+    plan = data['plan']   # SlugRelatedField se already validated Plan instance mil gaya
 
     license_obj = License.objects.create(
         client=company,
@@ -749,13 +755,15 @@ def licenses_list_create(request):
         limits=limits,
         module_access=module_access,
     )
-
     SubscriptionAuditLog.objects.create(
         admin_user=request.user,
         action='create_license',
         target_type='License',
         target_id=str(license_obj.id),
-        details={'company_id': str(company.id), 'expiry_date': license_obj.expiry_date.isoformat()},
+        details={'company_id': str(company.id),
+                 'plan':plan.slug,
+                  'expiry_date': license_obj.expiry_date.isoformat()
+                  },
     )
 
     return Response({'detail': 'License created', 'license_id': str(license_obj.id), 'license_key': license_obj.license_key}, status=status.HTTP_201_CREATED)
