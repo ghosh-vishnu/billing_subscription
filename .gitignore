@@ -1,0 +1,88 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual Environment
+venv/
+.venv/
+env/
+ENV/
+
+# Environment Variables
+.env
+.env.*
+
+# Django
+db.sqlite3
+media/
+staticfiles/
+
+# Logs
+*.log
+logs/
+
+# Pytest
+.pytest_cache/
+
+# Coverage
+.coverage
+htmlcov/
+
+# Migrations Cache
+*.pyc
+
+# VS Code
+.vscode/
+
+# PyCharm
+.idea/
+
+# OS Files
+.DS_Store
+Thumbs.db
+
+# Build
+build/
+dist/
+*.egg-info/
+
+# mypy
+.mypy_cache/
+
+# Ruff
+.ruff_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Celery
+celerybeat-schedule
+
+# Redis Dump
+dump.rdb
+
+# Local Settings
+local_settings.py
+
+# pytest
+.cache/
+
+# Node (if frontend inside same repo)
+node_modules/
+
+# npm
+npm-debug.log*
+
+# yarn
+yarn-error.log*
+
+# pnpm
+pnpm-lock.yaml
+
+# Temporary
+*.tmp
+*.bak
+
+Dockerfile
+license-server.postman_collection.json
