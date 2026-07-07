@@ -158,7 +158,13 @@ class LicenseVerificationSerializer(serializers.Serializer):
     Client ye data bhejega verification request me.
     """
     license_key = serializers.CharField(max_length=50, required=True)
-    domain = serializers.CharField(max_length=255, required=False, allow_blank=True)
+    domain = serializers.CharField(
+        max_length=255,
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+        default='',
+    )
 
     def validate_license_key(self, value):
         """License key validate karo"""

@@ -137,7 +137,7 @@ class VerifyLicenseView(APIView):
             # Request body से data लो
             data = request.data
             license_key = data.get('license_key', '').strip()
-            domain = data.get('domain', '').strip() if data.get('domain') else None
+            domain = (data.get('domain') or '').strip()
 
             # HMAC signature verify करो
             signature = request.META.get('HTTP_X_SIGNATURE', '')
@@ -188,7 +188,10 @@ class VerifyLicenseView(APIView):
                 return Response(response_data, status=jwt_http_status)
 
             # Input validation करो
-            serializer = LicenseVerificationSerializer(data={'license_key': license_key, 'domain': domain})
+            serializer_data = {'license_key': license_key}
+            if domain:
+                serializer_data['domain'] = domain
+            serializer = LicenseVerificationSerializer(data=serializer_data)
             if not serializer.is_valid():
                 return self._log_and_response(
                     license_key=license_key,
@@ -301,8 +304,15 @@ class VerifyLicenseView(APIView):
                 },
                 'expiry_date': license_obj.expiry_date.isoformat(),
                 'days_remaining': license_obj.days_remaining,
+                'client_id': str(license_obj.client.id),
                 'client_name': license_obj.client.name,
+                'client_email': license_obj.client.email,
                 'client_domain': license_obj.client.domain,
+                'primary_admin_email': (
+                    license_obj.client.primary_admin.email
+                    if license_obj.client.primary_admin
+                    else None
+                ),
                 'feature_flags': license_obj.feature_flags or license_obj.plan.feature_flags,
                 'limits': license_obj.limits or license_obj.plan.limits,
                 'module_access': license_obj.module_access or license_obj.plan.module_access,
